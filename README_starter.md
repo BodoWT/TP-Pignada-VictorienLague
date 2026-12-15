@@ -20,6 +20,8 @@ L'application reproduit, à petite échelle, la partie Cloud de l'architecture d
 | `stockage` | Stockage objet : photos de preuve de livraison et bons de livraison scannés | SeaweedFS, compatible avec l'API S3 d'Amazon | `http://127.0.0.1:8333` |
 | `preremplissage` | Remplit la base et le stockage objet au premier lancement, puis s'arrête | Python | Aucune |
 
+Le schéma de ces composants s'ouvre depuis la page d'accueil de l'application, ou directement à l'adresse `http://127.0.0.1:8080/static/architecture.html`.
+
 Le stockage objet range les fichiers dans un compartiment (bucket en anglais), l'équivalent d'un dossier racine. Celui de Pignada s'appelle `pignada-preuves`.
 
 ## L'arborescence du dépôt
@@ -28,14 +30,15 @@ Le stockage objet range les fichiers dans un compartiment (bucket en anglais), l
 esnl-B3-pignada/
 ├── docker-compose.yml        description des cinq services
 ├── docs/
-│   └── logo-pignada.png      logo de l'entreprise
+│   ├── logo-pignada.png      logo de l'entreprise
+│   └── architecture/         source du schéma d'architecture
 ├── api/
 │   ├── Dockerfile            construction de l'image de l'API
 │   ├── requirements.txt      bibliothèques Python utilisées
 │   ├── app.py                code de l'API
 │   ├── preremplissage.py     création des données fictives
 │   ├── templates/index.html  page de suivi des colis
-│   └── static/               logo affiché sur la page
+│   └── static/               logo et schéma d'architecture affichés par l'application
 ├── proxy/
 │   ├── conf.d/pignada.conf   configuration de Nginx
 │   └── certs/                emplacement prévu pour les certificats

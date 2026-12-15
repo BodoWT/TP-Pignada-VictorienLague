@@ -1,0 +1,237 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Architecture de Pignada Logistique (entraînement)",
+    "locale": "fr",
+    "output": ".archify/architecture/architecture.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/trentindev/esnl-B3-pignada.git",
+      "provider": "github",
+      "revision": "80a16b099de51602f782a2997c6ecf32d32140a5"
+    },
+    "feedback_links": false
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "poste",
+      "type": "external",
+      "label": "Navigateur ou curl",
+      "sublabel": "poste de l'élève",
+      "explanation": "Les clients suivent un colis depuis la page d'accueil ; les chauffeurs et l'administrateur utilisent l'API avec un jeton. Tous les ports publiés sont liés à 127.0.0.1.",
+      "sources": [
+        {
+          "path": "docker-compose.yml",
+          "line": 12,
+          "end_line": 14,
+          "label": "ports HTTP/HTTPS"
+        },
+        {
+          "path": "api/templates/index.html",
+          "line": 25,
+          "end_line": 31,
+          "label": "page de suivi"
+        }
+      ]
+    },
+    {
+      "id": "proxy",
+      "type": "frontend",
+      "label": "proxy",
+      "sublabel": "Nginx, frontal",
+      "tag": ":80 → 8080",
+      "sources": [
+        {
+          "path": "docker-compose.yml",
+          "line": 10,
+          "end_line": 20
+        },
+        {
+          "path": "proxy/conf.d/pignada.conf",
+          "line": 4,
+          "end_line": 17
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "api",
+      "sublabel": "Flask + gunicorn",
+      "tag": ":5000",
+      "explanation": "Routes libres : /api/sante, /api/suivi, /api/connexion. Routes à jeton (Authorization: Bearer) : /api/livraisons, /valider, /bon, /api/admin/clients.",
+      "sources": [
+        {
+          "path": "api/app.py",
+          "line": 42,
+          "end_line": 58,
+          "label": "contrôle du jeton"
+        },
+        {
+          "path": "api/app.py",
+          "line": 61,
+          "end_line": 198,
+          "label": "routes"
+        },
+        {
+          "path": "api/Dockerfile",
+          "line": 11,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "db",
+      "sublabel": "PostgreSQL 18",
+      "tag": "db-donnees",
+      "explanation": "Tables utilisateurs, clients et livraisons. Données dans le volume Docker db-donnees.",
+      "sources": [
+        {
+          "path": "docker-compose.yml",
+          "line": 49,
+          "end_line": 62
+        },
+        {
+          "path": "api/preremplissage.py",
+          "line": 31,
+          "end_line": 59,
+          "label": "schéma"
+        }
+      ]
+    },
+    {
+      "id": "stockage",
+      "type": "database",
+      "label": "stockage",
+      "sublabel": "SeaweedFS, API S3",
+      "tag": "stockage-donnees",
+      "explanation": "Compartiment pignada-preuves : photos/ (preuves de livraison) et bons/ (bons scannés). Données dans le volume Docker stockage-donnees.",
+      "sources": [
+        {
+          "path": "docker-compose.yml",
+          "line": 64,
+          "end_line": 72
+        },
+        {
+          "path": "stockage/s3.json",
+          "line": 1,
+          "end_line": 14
+        }
+      ]
+    },
+    {
+      "id": "prerempl",
+      "type": "backend",
+      "label": "preremplissage",
+      "sublabel": "tâche au 1er lancement",
+      "explanation": "Attend la base et le stockage, crée les tables et les données fictives si la base est vide, crée le compartiment s'il n'existe pas, puis s'arrête. L'api ne démarre qu'après sa réussite.",
+      "sources": [
+        {
+          "path": "docker-compose.yml",
+          "line": 32,
+          "end_line": 47,
+          "label": "ordre de démarrage"
+        },
+        {
+          "path": "api/preremplissage.py",
+          "line": 185,
+          "end_line": 193
+        },
+        {
+          "path": "api/preremplissage.py",
+          "line": 227,
+          "end_line": 247
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Docker Compose « pignada »",
+      "wraps": [
+        "proxy",
+        "api",
+        "db",
+        "stockage",
+        "prerempl"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "from": "poste",
+      "to": "proxy",
+      "label": "HTTP 127.0.0.1:8080",
+      "variant": "emphasis"
+    },
+    {
+      "from": "proxy",
+      "to": "api",
+      "label": "proxy_pass",
+      "variant": "emphasis"
+    },
+    {
+      "from": "api",
+      "to": "db",
+      "label": "SQL"
+    },
+    {
+      "from": "api",
+      "to": "stockage",
+      "label": "dépôt photo S3"
+    },
+    {
+      "from": "poste",
+      "to": "stockage",
+      "label": "S3 127.0.0.1:8333"
+    },
+    {
+      "from": "prerempl",
+      "to": "db",
+      "label": "tables + données",
+      "variant": "dashed"
+    },
+    {
+      "from": "prerempl",
+      "to": "stockage",
+      "label": "compartiment + fichiers",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Ordre de démarrage",
+      "items": [
+        "db (prête) et stockage (lancé)",
+        "puis preremplissage, qui s'arrête",
+        "puis api, puis proxy"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Données persistantes",
+      "items": [
+        "Volume db-donnees : base PostgreSQL",
+        "Volume stockage-donnees : fichiers S3",
+        "simuler-perte.sh supprime les deux"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Ports du poste",
+      "items": [
+        "Liés à 127.0.0.1 uniquement",
+        "PORT_HTTP, PORT_HTTPS, PORT_S3 dans .env",
+        "db et api non publiés"
+      ]
+    }
+  ]
+}
