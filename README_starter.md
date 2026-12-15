@@ -175,7 +175,7 @@ Si le formateur publie une mise à jour du dépôt de départ, un script arrête
 ./scripts/mettre-a-jour.sh
 ```
 
-Si une même ligne a été modifiée à la fois par soi et dans le dépôt de départ, Git signale un conflit : le script s'arrête et relance l'application dans sa version actuelle. On fait alors le point avec `git status`.
+Si une même ligne a été modifiée à la fois par soi et dans le dépôt de départ, Git signale un conflit. Le script annule alors la récupération, remet le dépôt dans son état d'avant et relance l'application telle qu'elle était. On fait ensuite le point avec `git status`, ou on demande de l'aide au formateur.
 
 ## Consulter les journaux
 

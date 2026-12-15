@@ -23,8 +23,11 @@ docker compose down
 
 echo "Récupération des modifications depuis la remote $SOURCE"
 if ! git pull --no-rebase --no-edit "$SOURCE" main; then
-    echo "La récupération a échoué. Causes possibles : des modifications non"
-    echo "enregistrées par un commit, ou un conflit avec ses propres modifications."
+    # En cas de conflit, on annule la fusion pour revenir à l'état d'avant.
+    git merge --abort 2>/dev/null || true
+    echo "La récupération a échoué, le dépôt est revenu à son état d'avant."
+    echo "Causes possibles : des modifications non enregistrées par un commit,"
+    echo "ou un conflit avec ses propres modifications."
     echo "On peut faire le point avec : git status"
     echo "Relance de l'application dans sa version actuelle"
     docker compose up -d
