@@ -34,7 +34,8 @@ esnl-B3-pignada/
 │   ├── requirements.txt      bibliothèques Python utilisées
 │   ├── app.py                code de l'API
 │   ├── preremplissage.py     création des données fictives
-│   └── templates/index.html  page de suivi des colis
+│   ├── templates/index.html  page de suivi des colis
+│   └── static/               logo affiché sur la page
 ├── proxy/
 │   ├── conf.d/pignada.conf   configuration de Nginx
 │   └── certs/                emplacement prévu pour les certificats

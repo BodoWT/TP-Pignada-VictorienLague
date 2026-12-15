@@ -4,30 +4,99 @@
   <meta charset="utf-8">
   <title>Pignada Logistique - Suivi de colis</title>
   <style>
-    body { font-family: sans-serif; max-width: 40rem; margin: 3rem auto; color: #1d2a3a; }
-    h1 { color: #1f5130; }
-    input { padding: .4rem; width: 16rem; }
-    button { padding: .4rem 1rem; }
-    pre { background: #f2f4f2; padding: 1rem; white-space: pre-wrap; }
-    .note { font-size: .85rem; color: #666; }
+    body { font-family: sans-serif; max-width: 44rem; margin: 2rem auto; color: #0f2a44; }
+    header { text-align: center; margin-bottom: 1.5rem; }
+    header img { width: 300px; max-width: 100%; }
+    h1 { font-size: 1.4rem; margin: .5rem 0; }
+    form { display: flex; gap: .5rem; justify-content: center; }
+    input { padding: .5rem; width: 18rem; border: 1px solid #9aa8b5; border-radius: 4px; }
+    button { padding: .5rem 1rem; border: none; border-radius: 4px; cursor: pointer; }
+    button.principal { background: #f07c12; color: #fff; }
+    .vues { margin: 1.5rem 0 .5rem; display: flex; gap: .5rem; }
+    .vues button { background: #e6ebf0; color: #0f2a44; }
+    .vues button.active { background: #0f2a44; color: #fff; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #dde3e8; }
+    th { background: #0f2a44; color: #fff; }
+    .erreur { font-family: monospace; color: #b3261e; background: #fbeceb; padding: .8rem; border-radius: 4px; white-space: pre-wrap; }
+    pre { background: #f2f4f6; padding: 1rem; white-space: pre-wrap; border-radius: 4px; }
+    .note { font-size: .85rem; color: #666; text-align: center; margin-top: 2rem; }
+    [hidden] { display: none; }
   </style>
 </head>
 <body>
-  <h1>Pignada Logistique</h1>
-  <p>Suivez votre colis en saisissant son numéro (exemple : PGN-2026-0001).</p>
+  <header>
+    <img src="/static/logo-pignada.png" alt="Logo de Pignada Logistique">
+    <h1>Suivi de colis</h1>
+    <p>Saisissez le numéro de votre colis (exemple : PGN-2026-0001).</p>
+  </header>
+
   <form id="suivi">
-    <input id="numero" name="numero" placeholder="Numéro de colis">
-    <button type="submit">Suivre</button>
+    <input id="numero" name="numero" placeholder="Numéro de colis" required>
+    <button class="principal" type="submit">Suivre</button>
   </form>
-  <pre id="resultat"></pre>
+
+  <section id="resultat" hidden>
+    <div class="vues">
+      <button type="button" id="bouton-lisible" class="active">Présentation lisible</button>
+      <button type="button" id="bouton-json">Réponse JSON de l'API</button>
+    </div>
+    <div id="vue-lisible"></div>
+    <pre id="vue-json" hidden></pre>
+  </section>
+
   <p class="note">Application d'entraînement. Toutes les données sont fictives.</p>
+
   <script>
+    const colonnes = [
+      ["numero", "Numéro"], ["statut", "Statut"], ["ville", "Ville"], ["date_prevue", "Date prévue"]
+    ];
+
+    function afficherLisible(donnees) {
+      const zone = document.getElementById("vue-lisible");
+      zone.replaceChildren();
+      if (donnees.erreur) {
+        const bloc = document.createElement("div");
+        bloc.className = "erreur";
+        bloc.textContent = donnees.erreur;
+        zone.append(bloc);
+        return;
+      }
+      const table = document.createElement("table");
+      const entete = table.insertRow();
+      for (const [, titre] of colonnes) {
+        const th = document.createElement("th");
+        th.textContent = titre;
+        entete.append(th);
+      }
+      for (const ligne of donnees.resultats || []) {
+        const tr = table.insertRow();
+        for (const [cle] of colonnes) {
+          tr.insertCell().textContent = ligne[cle] ?? "";
+        }
+      }
+      zone.append(table);
+    }
+
+    function choisirVue(vue) {
+      const lisible = vue === "lisible";
+      document.getElementById("vue-lisible").hidden = !lisible;
+      document.getElementById("vue-json").hidden = lisible;
+      document.getElementById("bouton-lisible").classList.toggle("active", lisible);
+      document.getElementById("bouton-json").classList.toggle("active", !lisible);
+    }
+
+    document.getElementById("bouton-lisible").addEventListener("click", () => choisirVue("lisible"));
+    document.getElementById("bouton-json").addEventListener("click", () => choisirVue("json"));
+
     document.getElementById("suivi").addEventListener("submit", async (e) => {
       e.preventDefault();
       const numero = document.getElementById("numero").value;
       const reponse = await fetch("/api/suivi?numero=" + encodeURIComponent(numero));
-      document.getElementById("resultat").textContent =
-        JSON.stringify(await reponse.json(), null, 2);
+      const donnees = await reponse.json();
+      afficherLisible(donnees);
+      document.getElementById("vue-json").textContent = JSON.stringify(donnees, null, 2);
+      document.getElementById("resultat").hidden = false;
     });
   </script>
 </body>
