@@ -1,0 +1,190 @@
+---
+# Pignada Logistique : l'application d'entraînement
+---
+
+Cette application est une version miniature du système de suivi des livraisons de Pignada Logistique, l'entreprise fictive étudiée depuis le début du module. On la lance sur son propre poste : elle sert de terrain commun à tous les exercices du TP.
+
+> Cette application contient des **failles de sécurité volontaires**. On ne l'installe que sur son poste, on ne modifie pas les adresses d'écoute `127.0.0.1` et on ne l'expose jamais sur un réseau. Toutes les données sont fictives.
+
+## Les composants
+
+L'application reproduit, à petite échelle, la partie Cloud de l'architecture de Pignada. Chaque composant tourne dans son propre conteneur Docker.
+
+| Service | Rôle dans Pignada | Technologie | Adresse sur le poste |
+|---|---|---|---|
+| `proxy` | Frontal web qui reçoit les requêtes et les transmet à l'API | Nginx | `http://127.0.0.1:8080` (et `8443` réservé à HTTPS) |
+| `api` | Application de suivi des colis et API utilisée par l'application mobile des chauffeurs | Python avec Flask | Joignable uniquement à travers `proxy` |
+| `db` | Base de données managée : clients, comptes, historique des livraisons | PostgreSQL | Joignable uniquement depuis les autres conteneurs |
+| `stockage` | Stockage objet : photos de preuve de livraison et bons de livraison scannés | SeaweedFS, compatible avec l'API S3 d'Amazon | `http://127.0.0.1:8333` |
+| `preremplissage` | Remplit la base et le stockage objet au premier lancement, puis s'arrête | Python | Aucune |
+
+Le stockage objet range les fichiers dans un compartiment (bucket en anglais), l'équivalent d'un dossier racine. Celui de Pignada s'appelle `pignada-preuves`.
+
+## L'arborescence du dépôt
+
+```
+esnl-B3-pignada/
+├── docker-compose.yml        description des cinq services
+├── api/
+│   ├── Dockerfile            construction de l'image de l'API
+│   ├── requirements.txt      bibliothèques Python utilisées
+│   ├── app.py                code de l'API
+│   ├── preremplissage.py     création des données fictives
+│   └── templates/index.html  page de suivi des colis
+├── proxy/
+│   ├── conf.d/pignada.conf   configuration de Nginx
+│   └── certs/                emplacement prévu pour les certificats
+├── stockage/
+│   └── s3.json               clés d'accès au stockage objet
+└── scripts/
+    └── simuler-perte.sh      simulation d'une perte de données
+```
+
+---
+# Lancer l'application
+---
+
+## Prérequis
+
+On a besoin d'un poste Linux avec Docker et le plugin Docker Compose, ainsi que de `curl` et `git`.
+
+▶️ Vérifier que les outils sont installés :
+
+```bash
+docker --version
+docker compose version
+curl --version
+git --version
+```
+
+## Démarrage
+
+▶️ Récupérer le dépôt et s'y placer :
+
+```bash
+git clone https://github.com/trentindev/esnl-B3-pignada.git
+cd esnl-B3-pignada
+```
+
+▶️ Construire l'image de l'API et démarrer tous les services :
+
+```bash
+docker compose up -d --build
+```
+
+Le premier lancement télécharge les images et construit celle de l'API. Le service `preremplissage` attend que la base et le stockage objet soient prêts, les remplit, puis s'arrête : c'est normal.
+
+▶️ Vérifier l'état des services :
+
+```bash
+docker compose ps -a
+```
+
+Dans la colonne `STATUS`, les services `proxy`, `api`, `db` et `stockage` doivent indiquer `Up`, et le service `preremplissage` doit indiquer `Exited (0)`.
+
+▶️ Vérifier que l'API répond :
+
+```bash
+curl http://127.0.0.1:8080/api/sante
+```
+
+La réponse attendue est `{"service":"api-pignada","statut":"ok"}`.
+
+▶️ Ouvrir la page de suivi des colis dans un navigateur, à l'adresse `http://127.0.0.1:8080`, et rechercher le colis `PGN-2026-0001`.
+
+## Consulter les journaux
+
+▶️ Afficher les messages d'un service, par exemple ceux de l'API :
+
+```bash
+docker compose logs api
+```
+
+---
+# Utiliser l'API
+---
+
+## Les routes disponibles
+
+Une route est une adresse de l'API qui déclenche une action précise. Les routes marquées « jeton » demandent d'être connecté : on obtient d'abord un jeton avec `/api/connexion`, puis on le joint à chaque requête dans l'en-tête `Authorization`.
+
+| Méthode | Route | Accès | Rôle |
+|---|---|---|---|
+| `GET` | `/api/sante` | Libre | Indique si l'API fonctionne |
+| `GET` | `/api/suivi?numero=...` | Libre | Suivi d'un colis par un client |
+| `POST` | `/api/connexion` | Libre | Connexion d'un chauffeur ou d'un administrateur, renvoie un jeton |
+| `GET` | `/api/livraisons` | Jeton | Livraisons du chauffeur connecté |
+| `POST` | `/api/livraisons/<numero>/valider` | Jeton | Validation d'une livraison avec sa photo de preuve |
+| `GET` | `/api/livraisons/<numero>/bon` | Jeton | Emplacement du bon de livraison dans le stockage objet |
+| `GET` | `/api/admin/clients` | Jeton | Liste complète des clients, réservée aux administrateurs |
+
+## Le compte de test
+
+On dispose du compte d'un chauffeur pour tester l'application.
+
+| Identifiant | Mot de passe | Rôle |
+|---|---|---|
+| `chauffeur.durand` | `Tournee-Landes-40` | Chauffeur |
+
+## Exemples de requêtes
+
+▶️ Suivre un colis :
+
+```bash
+curl "http://127.0.0.1:8080/api/suivi?numero=PGN-2026-0001"
+```
+
+▶️ Se connecter comme chauffeur et garder le jeton dans une variable :
+
+```bash
+JETON=$(curl -s -X POST http://127.0.0.1:8080/api/connexion \
+  -H "Content-Type: application/json" \
+  -d '{"identifiant":"chauffeur.durand","mot_de_passe":"Tournee-Landes-40"}' \
+  | sed 's/.*"jeton":"\([^"]*\)".*/\1/')
+echo "$JETON"
+```
+
+▶️ Afficher les livraisons du chauffeur :
+
+```bash
+curl http://127.0.0.1:8080/api/livraisons -H "Authorization: Bearer $JETON"
+```
+
+▶️ Valider une livraison en envoyant une photo (remplacer le numéro par celui d'une livraison qui n'est pas encore livrée) :
+
+```bash
+curl -X POST http://127.0.0.1:8080/api/livraisons/PGN-2026-0021/valider \
+  -H "Authorization: Bearer $JETON" \
+  -F "photo=@ma-photo.jpg"
+```
+
+---
+# Arrêter et réinitialiser
+---
+
+## Arrêter l'application
+
+▶️ Arrêter les conteneurs en conservant les données :
+
+```bash
+docker compose stop
+```
+
+▶️ Les redémarrer plus tard :
+
+```bash
+docker compose start
+```
+
+## Repartir de zéro
+
+Les données sont conservées dans deux volumes Docker, `pignada_db-donnees` et `pignada_stockage-donnees`. Les supprimer efface toutes les modifications faites pendant le TP.
+
+▶️ Supprimer les conteneurs et les volumes, puis relancer l'application avec des données neuves :
+
+```bash
+docker compose down --volumes
+docker compose up -d --build
+```
+
+Le script `scripts/simuler-perte.sh` fait la même suppression après une confirmation : il sert à l'exercice sur la sauvegarde. On ne le lance qu'au moment où l'exercice le demande.

@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "name": "api-pignada",
+      "credentials": [
+        {
+          "accessKey": "PIGNADAAPIKEY",
+          "secretKey": "pignada-secret-api-2b7f9c"
+        }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

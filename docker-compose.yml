@@ -1,0 +1,75 @@
+# Pignada Logistique, version d'entraînement
+# ATTENTION : application volontairement vulnérable, données fictives.
+# Tous les ports sont liés à 127.0.0.1 : l'application n'est joignable que depuis le poste.
+
+name: pignada
+
+services:
+
+  proxy:
+    image: nginx:1.30-alpine
+    ports:
+      - "127.0.0.1:8080:80"
+      - "127.0.0.1:8443:443"
+    volumes:
+      - ./proxy/conf.d:/etc/nginx/conf.d:ro
+      - ./proxy/certs:/etc/nginx/certs:ro
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  api:
+    build: ./api
+    image: pignada-api:1.0
+    environment: &config-api
+      SECRET_KEY: "pignada-cle-de-session-4f8a1c"
+      DATABASE_URL: "postgresql://pignada:pignada-db-2026@db:5432/pignada"
+      S3_ENDPOINT: "http://stockage:8333"
+      S3_BUCKET: "pignada-preuves"
+      S3_ACCESS_KEY: "PIGNADAAPIKEY"
+      S3_SECRET_KEY: "pignada-secret-api-2b7f9c"
+    depends_on:
+      preremplissage:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  preremplissage:
+    build: ./api
+    image: pignada-api:1.0
+    command: ["python", "preremplissage.py"]
+    environment: *config-api
+    depends_on:
+      db:
+        condition: service_healthy
+      stockage:
+        condition: service_started
+    restart: "no"
+
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: pignada
+      POSTGRES_USER: pignada
+      POSTGRES_PASSWORD: pignada-db-2026
+    volumes:
+      - db-donnees:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pignada -d pignada"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  stockage:
+    image: chrislusf/seaweedfs:4.58
+    command: ["server", "-dir=/data", "-s3", "-s3.config=/etc/seaweedfs/s3.json"]
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - ./stockage/s3.json:/etc/seaweedfs/s3.json:ro
+      - stockage-donnees:/data
+    restart: unless-stopped
+
+volumes:
+  db-donnees:
+  stockage-donnees:

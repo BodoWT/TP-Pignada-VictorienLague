@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Pignada Logistique - Suivi de colis</title>
+  <style>
+    body { font-family: sans-serif; max-width: 40rem; margin: 3rem auto; color: #1d2a3a; }
+    h1 { color: #1f5130; }
+    input { padding: .4rem; width: 16rem; }
+    button { padding: .4rem 1rem; }
+    pre { background: #f2f4f2; padding: 1rem; white-space: pre-wrap; }
+    .note { font-size: .85rem; color: #666; }
+  </style>
+</head>
+<body>
+  <h1>Pignada Logistique</h1>
+  <p>Suivez votre colis en saisissant son numéro (exemple : PGN-2026-0001).</p>
+  <form id="suivi">
+    <input id="numero" name="numero" placeholder="Numéro de colis">
+    <button type="submit">Suivre</button>
+  </form>
+  <pre id="resultat"></pre>
+  <p class="note">Application d'entraînement. Toutes les données sont fictives.</p>
+  <script>
+    document.getElementById("suivi").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const numero = document.getElementById("numero").value;
+      const reponse = await fetch("/api/suivi?numero=" + encodeURIComponent(numero));
+      document.getElementById("resultat").textContent =
+        JSON.stringify(await reponse.json(), null, 2);
+    });
+  </script>
+</body>
+</html>
