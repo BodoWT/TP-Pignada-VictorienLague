@@ -76,7 +76,7 @@ cd esnl-B3-pignada
 
 Pendant le TP, on modifie le code de départ pour corriger ses failles. Ces modifications sont enregistrées dans un dépôt personnel, que le formateur consulte pour corriger le travail de chacun. On garde aussi un lien vers le dépôt de départ, appelé `upstream`, pour récupérer ses éventuelles mises à jour.
 
-▶️ Créer sur GitHub un dépôt vide, sans fichier README, sans `.gitignore` et sans licence.
+▶️ Créer sur GitHub un dépôt vide, sans fichier README, sans `.gitignore` et sans licence. Il peut être public ou privé.
 
 ▶️ Renommer la remote d'origine en `upstream`, puis déclarer son propre dépôt comme nouvelle remote `origin` (remplacer l'adresse par celle de son dépôt) :
 
@@ -92,7 +92,7 @@ git remote -v
 git push -u origin main
 ```
 
-Si le dépôt est privé, on invite le formateur comme collaborateur pour qu'il puisse le consulter.
+Si on choisit un dépôt privé, on invite le formateur comme collaborateur pour qu'il puisse le consulter.
 
 ▶️ Transmettre le lien de son dépôt au formateur, selon la consigne donnée en séance.
 
