@@ -238,20 +238,19 @@ def preremplir_stockage(livrees):
     existants = [b["Name"] for b in attendre("du stockage objet", s3.list_buckets)["Buckets"]]
     if S3_BUCKET not in existants:
         s3.create_bucket(Bucket=S3_BUCKET)
+        # Politique du compartiment : lecture et listage autorisés à tout le monde.
+        politique = {
+            "Version": "2012-10-17",
+            "Statement": [{
+                "Sid": "LectureParLesApplications",
+                "Effect": "Allow",
+                "Principal": "*",
+                "Action": ["s3:GetObject", "s3:ListBucket"],
+                "Resource": [f"arn:aws:s3:::{S3_BUCKET}", f"arn:aws:s3:::{S3_BUCKET}/*"],
+            }],
+        }
+        s3.put_bucket_policy(Bucket=S3_BUCKET, Policy=json.dumps(politique))
         print(f"Compartiment {S3_BUCKET} créé", flush=True)
-
-    # Politique du compartiment : lecture et listage autorisés à tout le monde.
-    politique = {
-        "Version": "2012-10-17",
-        "Statement": [{
-            "Sid": "LectureParLesApplications",
-            "Effect": "Allow",
-            "Principal": "*",
-            "Action": ["s3:GetObject", "s3:ListBucket"],
-            "Resource": [f"arn:aws:s3:::{S3_BUCKET}", f"arn:aws:s3:::{S3_BUCKET}/*"],
-        }],
-    }
-    s3.put_bucket_policy(Bucket=S3_BUCKET, Policy=json.dumps(politique))
 
     if not livrees:
         return
