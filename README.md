@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo-pignada.png" alt="Logo de Pignada Logistique" width="400"></p>
+
 # Pignada Logistique : application d'entraînement
 
 Application d'entraînement du cours B3 « Architectures sécurisées » de l'ESNL. Elle reproduit en miniature le suivi des livraisons de l'entreprise fictive Pignada Logistique : une API Python (Flask), une base PostgreSQL, un stockage objet compatible S3 (SeaweedFS) et un frontal Nginx, lancés avec Docker Compose.

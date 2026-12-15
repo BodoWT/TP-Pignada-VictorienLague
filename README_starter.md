@@ -2,6 +2,8 @@
 # Pignada Logistique : l'application d'entraînement
 ---
 
+<p align="center"><img src="docs/logo-pignada.png" alt="Logo de Pignada Logistique" width="400"></p>
+
 Cette application est une version miniature du système de suivi des livraisons de Pignada Logistique, l'entreprise fictive étudiée depuis le début du module. On la lance sur son propre poste : elle sert de terrain commun à tous les exercices du TP.
 
 > Cette application contient des **failles de sécurité volontaires**. On ne l'installe que sur son poste, on ne modifie pas les adresses d'écoute `127.0.0.1` et on ne l'expose jamais sur un réseau. Toutes les données sont fictives.
@@ -25,6 +27,8 @@ Le stockage objet range les fichiers dans un compartiment (bucket en anglais), l
 ```
 esnl-B3-pignada/
 ├── docker-compose.yml        description des cinq services
+├── docs/
+│   └── logo-pignada.png      logo de l'entreprise
 ├── api/
 │   ├── Dockerfile            construction de l'image de l'API
 │   ├── requirements.txt      bibliothèques Python utilisées
