@@ -96,6 +96,39 @@ La réponse attendue est `{"service":"api-pignada","statut":"ok"}`.
 
 ▶️ Ouvrir la page de suivi des colis dans un navigateur, à l'adresse `http://127.0.0.1:8080`, et rechercher le colis `PGN-2026-0001`.
 
+## Si un port est déjà utilisé
+
+Si un autre programme utilise déjà l'un des ports `8080`, `8443` ou `8333` du poste, le démarrage échoue avec un message qui se termine par `port is already allocated`. Le message peut citer l'adresse `0.0.0.0` : c'est l'adresse utilisée par le programme qui occupe déjà le port, pas celle de Pignada, qui reste limitée à `127.0.0.1`.
+
+▶️ Repérer le conteneur Docker qui occupe le port, par exemple `8080` :
+
+```bash
+docker ps --filter publish=8080
+```
+
+▶️ Si aucun conteneur n'apparaît, repérer le programme qui occupe le port :
+
+```bash
+sudo ss -ltnp 'sport = :8080'
+```
+
+On peut arrêter ce programme, ou choisir d'autres ports pour Pignada. Les ports sont réglés par trois variables, lues dans un fichier `.env` placé à la racine du dépôt.
+
+| Variable | Port par défaut | Service |
+|---|---|---|
+| `PORT_HTTP` | `8080` | `proxy`, en HTTP |
+| `PORT_HTTPS` | `8443` | `proxy`, en HTTPS |
+| `PORT_S3` | `8333` | `stockage` |
+
+▶️ Créer le fichier `.env` avec le port choisi, par exemple `8090`, puis relancer l'application :
+
+```bash
+echo "PORT_HTTP=8090" > .env
+docker compose up -d
+```
+
+Dans toutes les commandes de ce document et du TP, on remplace alors le port par défaut par celui qu'on a choisi.
+
 ## Consulter les journaux
 
 ▶️ Afficher les messages d'un service, par exemple ceux de l'API :
