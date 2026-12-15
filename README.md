@@ -33,6 +33,14 @@ curl http://127.0.0.1:8090/api/sante
 
 On utilise ensuite ce port dans toutes les adresses et toutes les commandes, à la place du port par défaut. Les ports restent liés à `127.0.0.1` quel que soit le choix.
 
+## Mise à jour
+
+Le script `scripts/mettre-a-jour.sh` arrête l'application, récupère les modifications du dépôt de départ (remote `upstream` si elle existe, sinon `origin`), puis relance l'application en reconstruisant l'image. Les données et le fichier `.env` sont conservés.
+
+```bash
+./scripts/mettre-a-jour.sh
+```
+
 ## Documentation
 
 Les instructions détaillées de lancement et d'utilisation sont dans [README_starter.md](README_starter.md).

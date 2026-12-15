@@ -238,7 +238,7 @@ def preremplir_stockage(livrees):
     existants = [b["Name"] for b in attendre("du stockage objet", s3.list_buckets)["Buckets"]]
     if S3_BUCKET not in existants:
         s3.create_bucket(Bucket=S3_BUCKET)
-        # Politique du compartiment : lecture et listage autorisés à tout le monde.
+        # Politique d'accès du compartiment
         politique = {
             "Version": "2012-10-17",
             "Statement": [{

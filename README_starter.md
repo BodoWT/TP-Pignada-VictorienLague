@@ -42,6 +42,7 @@ esnl-B3-pignada/
 ├── stockage/
 │   └── s3.json               clés d'accès au stockage objet
 └── scripts/
+    ├── mettre-a-jour.sh      mise à jour depuis le dépôt de départ
     └── simuler-perte.sh      simulation d'une perte de données
 ```
 
@@ -62,14 +63,48 @@ curl --version
 git --version
 ```
 
-## Démarrage
+## Récupérer le dépôt de départ
 
-▶️ Récupérer le dépôt et s'y placer :
+▶️ Récupérer le dépôt de départ et s'y placer :
 
 ```bash
 git clone https://github.com/trentindev/esnl-B3-pignada.git
 cd esnl-B3-pignada
 ```
+
+## Travailler dans son propre dépôt
+
+Pendant le TP, on modifie le code de départ pour corriger ses failles. Ces modifications sont enregistrées dans un dépôt personnel, que le formateur consulte pour corriger le travail de chacun. On garde aussi un lien vers le dépôt de départ, appelé `upstream`, pour récupérer ses éventuelles mises à jour.
+
+▶️ Créer sur GitHub un dépôt vide, sans fichier README, sans `.gitignore` et sans licence.
+
+▶️ Renommer la remote d'origine en `upstream`, puis déclarer son propre dépôt comme nouvelle remote `origin` (remplacer l'adresse par celle de son dépôt) :
+
+```bash
+git remote rename origin upstream
+git remote add origin https://github.com/identifiant/nom-du-depot.git
+git remote -v
+```
+
+▶️ Envoyer le code de départ sur son dépôt :
+
+```bash
+git push -u origin main
+```
+
+Si le dépôt est privé, on invite le formateur comme collaborateur pour qu'il puisse le consulter.
+
+▶️ Transmettre le lien de son dépôt au formateur, selon la consigne donnée en séance.
+
+À chaque étape du TP, on enregistre ses modifications et on les envoie sur son dépôt :
+
+```bash
+git add .
+git commit -m "Description de la modification"
+git push
+```
+
+## Premier lancement
 
 ▶️ Construire l'image de l'API et démarrer tous les services :
 
@@ -129,6 +164,18 @@ docker compose up -d
 ```
 
 Dans toutes les commandes de ce document et du TP, on remplace alors le port par défaut par celui qu'on a choisi.
+
+## Mettre à jour l'application
+
+Si le formateur publie une mise à jour du dépôt de départ, un script arrête l'application, récupère les modifications depuis `upstream`, puis relance l'application en reconstruisant son image. Les données et le fichier `.env` sont conservés.
+
+▶️ Enregistrer d'abord ses propres modifications par un commit, puis lancer le script depuis la racine du dépôt :
+
+```bash
+./scripts/mettre-a-jour.sh
+```
+
+Si une même ligne a été modifiée à la fois par soi et dans le dépôt de départ, Git signale un conflit : le script s'arrête et relance l'application dans sa version actuelle. On fait alors le point avec `git status`.
 
 ## Consulter les journaux
 
