@@ -218,6 +218,74 @@ clés privées (`*.key`) sont d'ailleurs exclues par `.gitignore`.
 
 ---
 
+## Exercice 5 : identifier les vulnérabilités par un scan
+
+> **Adaptation Windows.** Trivy n'est pas installé : le scan a été fait avec
+> l'image Docker officielle `aquasec/trivy:latest` (méthode prévue en annexe 1),
+> en montant le socket Docker.
+
+### Nombre de vulnérabilités par niveau de gravité
+
+| Source | CRITICAL | HIGH | MEDIUM | LOW | Total |
+|---|---|---|---|---|---|
+| Système (Alpine 3.18.6) | 3 | 8 | 15 | 12 | 38 |
+| Bibliothèques Python (pip, setuptools, wheel) | 0 | 3 | 6 | 2 | 11 |
+
+### Avertissement « This OS version is no longer supported by the distribution »
+
+L'image de base est construite sur **Alpine 3.18.6**, une version qui n'est plus
+maintenue par la distribution. Concrètement, Alpine **ne publie plus de correctifs
+de sécurité** pour cette version : les failles découvertes dans ses paquets
+système (OpenSSL, expat, krb5, musl, sqlite…) **ne seront jamais corrigées** tant
+qu'on reste sur cette base. Le nombre de vulnérabilités ne peut donc
+qu'augmenter avec le temps. La seule vraie correction est de **changer d'image de
+base** pour une version maintenue (objet de l'exercice 7).
+
+---
+
+## Exercice 6 : veille de sécurité et priorisation avec le score CVSS
+
+### Trois vulnérabilités choisies
+
+| CVE | Composant touché | Score CVSS (NVD) | Vecteur CVSS | Version corrigée | Utilisé par l'API de Pignada ? | Priorité retenue |
+|---|---|---|---|---|---|---|
+| CVE-2024-45491 | libexpat (parseur XML, système) | 9.8 (critique) | `AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H` | 2.6.3-r0 | Indirectement (boto3 lit des réponses XML du stockage S3), mais l'attaquant ne contrôle pas ce flux | Moyenne |
+| CVE-2024-6119 | OpenSSL `libcrypto3` / `libssl3` | 7.5 (importante) | `AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H` | 3.1.7-r0 | OpenSSL est présent, mais la faille se déclenche en vérifiant un certificat TLS d'un serveur distant ; or l'API joint le stockage en HTTP, sans vérification de certificat | Faible à moyenne |
+| CVE-2024-6345 | setuptools (bibliothèque Python) | 8.8 (importante) | `AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H` | 70.0.0 | Non : `setuptools` sert à l'installation des paquets, pas à l'exécution de l'API ; la faille exige d'appeler une fonction de téléchargement avec une URL malveillante | Faible |
+
+### Comparaison gravité Trivy / score CVSS de la NVD
+
+- CVE-2024-45491 : Trivy **CRITICAL**, NVD **9.8** → cohérent (9–10 = critique).
+- CVE-2024-6119 : Trivy **HIGH**, NVD **7.5** → cohérent (7–8,9 = importante).
+- CVE-2024-6345 : Trivy **HIGH**, score **8.8** → cohérent.
+
+Les écarts éventuels viennent de la **source du score**. Trivy affiche souvent la
+gravité attribuée par l'éditeur de la distribution (Alpine) ou par une autre base,
+tandis que la NVD publie son propre score CVSS. Un éditeur peut coter une faille
+plus bas que la NVD (exemple : Red Hat donne 7.5 à CVE-2024-45491 et 5.9 à
+CVE-2024-6119, au lieu de 9.8 et 7.5) parce qu'il évalue l'impact **dans le
+contexte réel** de son paquet (mode de compilation, options activées), ce qui peut
+réduire la gravité effective.
+
+### Pourquoi un score élevé peut être moins prioritaire chez Pignada
+
+Le score CVSS de base mesure la dangerosité **en général**, mais le groupe de
+métriques **Environnement et contexte** (support applications, p. 11) permet de
+l'ajuster à une installation précise. Chez Pignada :
+
+- **CVE-2024-6345** (setuptools, 8.8) a un score élevé, mais `setuptools` **n'est
+  pas utilisé à l'exécution** de l'API et n'est exposé à aucune entrée d'attaquant
+  : le risque réel est très faible.
+- À l'inverse, une faille exploitable **à distance, sans authentification et sans
+  interaction** sur un composant réellement exposé (par exemple une faille
+  réseau de l'API) serait bien plus prioritaire, même à score égal ou inférieur.
+
+La priorité se décide donc en croisant le score **et** le contexte :
+exposition réelle, utilisation effective du composant, et valeur des données
+protégées.
+
+---
+
 ## Points à renforcer
 
 <!-- Noter ici, au fil du TP, les notions restées floues, avec l'exercice et la
