@@ -97,7 +97,63 @@ côté serveur.
 - Faille C : traitée par les mesures écrites ci-dessus (pas de correction de code
   demandée).
 
+---
+
+## Exercice 3 : chiffrer et signer un bon de livraison
+
+Manipulations faites sur le bon `PGN-2026-0003.pdf` téléchargé à l'exercice 2
+(conservé hors du dépôt). Les deux rôles (Pignada et client) ont été joués sur
+le même poste.
+
+### Chiffrement symétrique AES-256
+
+- Chiffrement réussi (`openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt`) :
+  le fichier `.enc` commence par `Salted__` suivi d'octets illisibles.
+- Déchiffrement avec le bon mot de passe : `cmp` ne renvoie rien, le fichier
+  restauré est **identique** à l'original.
+- Déchiffrement avec un mauvais mot de passe : message **`bad decrypt`**.
+
+**Échange du mot de passe (confidentialité).** Le mot de passe doit passer par
+un **canal différent** de celui du fichier : par exemple le fichier chiffré par
+courriel et le mot de passe par téléphone, SMS ou une messagerie sécurisée
+distincte. L'envoyer dans le même courriel que le fichier ruine la protection :
+quiconque intercepte ou accède au courriel obtient à la fois le fichier chiffré
+**et** la clé pour le lire ; le chiffrement ne sert alors plus à rien. C'est la
+limite du chiffrement symétrique vue en cours (p. 13) : le partage de la clé
+exige un canal sûr.
+
+### Signature numérique RSA
+
+- Paire de clés RSA 3072 bits générée, clé publique extraite.
+- Signature SHA-256 du bon avec la clé privée.
+- Vérification avec la clé publique sur l'original : **`Verified OK`**.
+- Vérification sur une copie où un seul caractère a été ajouté :
+  **`Verification failure`**.
+- Les empreintes SHA-256 des deux fichiers sont totalement différentes.
+
+**Pourquoi la vérification échoue pour un seul caractère ajouté.** La signature
+ne porte pas sur le fichier entier mais sur son **empreinte SHA-256**. Une
+fonction de hachage a un effet d'avalanche : la moindre modification, même d'un
+octet, change radicalement l'empreinte (voir les deux hachages, entièrement
+distincts). L'empreinte recalculée lors de la vérification ne correspond donc
+plus à celle contenue dans la signature, et la vérification échoue. C'est ce qui
+garantit l'**intégrité** (menace M4 : photo/preuve remplacée en chemin).
+
+**Pourquoi la signature prouve l'origine, et le vol de la clé privée.** Seule
+Pignada détient la clé privée ; la signature n'a pu être produite qu'avec elle,
+et la clé publique permet à tout le monde de le vérifier sans pouvoir signer.
+Cela prouve l'**authenticité** (le bon vient bien de Pignada) et apporte la
+**non-répudiation** (Pignada ne peut pas nier l'avoir émis : menace M5, livraison
+contestée). Si la clé privée était **volée**, l'attaquant pourrait signer de faux
+bons au nom de Pignada, impossibles à distinguer des vrais : toutes les garanties
+d'authenticité et de non-répudiation s'effondrent. Il faudrait révoquer la clé,
+en générer une nouvelle et rediffuser la clé publique.
+
+---
+
 ## Points à renforcer
 
 <!-- Noter ici, au fil du TP, les notions restées floues, avec l'exercice et la
      page du support concernés. -->
+- Chiffrement hybride et gestion des clés par un KMS (support données, p. 20, 21,
+  32) : notions lues mais non pratiquées dans le TP.
