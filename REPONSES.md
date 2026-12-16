@@ -331,6 +331,74 @@ qu'on le remarque :**
 
 ---
 
+## Exercice 8 : sauvegarder et restaurer les données
+
+> **Adaptation Windows.** BorgBackup n'est pas installé et les volumes Docker ne
+> sont pas accessibles directement sur le disque (ils sont dans la VM de Docker
+> Desktop). Les commandes `borg` ont donc été lancées dans un conteneur Alpine
+> (`apk add borgbackup`) qui **monte le volume** (`-v pignada_stockage-donnees:/volume`)
+> et le dépôt Borg. Le dépôt Borg et le dump PostgreSQL sont stockés **hors des
+> conteneurs**, sur le disque du poste, pour survivre à `docker compose down
+> --volumes`. La phrase de passe Borg est passée par la variable
+> `BORG_PASSPHRASE` au lieu d'une saisie interactive. Deux écarts à noter par
+> rapport au sujet : (1) le dépôt Borg doit être monté en **lecture-écriture**
+> même pour `borg extract` (Borg y pose un verrou) ; (2) pour SeaweedFS, il faut
+> restaurer dans un volume **vierge avant tout démarrage** du service, sinon le
+> service initialise un état vide qui masque les données restaurées.
+
+### Déroulé
+
+1. Témoin `PGN-2026-0021` validé **avant** la sauvegarde.
+2. Sauvegarde : `pg_dump` de la base + archive Borg `pignada-1` du volume de
+   stockage (79 fichiers).
+3. Témoin `PGN-2026-0027` validé **après** la sauvegarde.
+4. Perte totale simulée (`simuler-perte.sh`, confirmation `PERTE`) : les deux
+   volumes sont supprimés.
+5. Restauration : volume de stockage réextrait depuis Borg (69 objets restaurés),
+   base restaurée depuis le dump (`pg_restore --clean --if-exists`).
+
+### Réponses
+
+**Statut des deux témoins après restauration, et pourquoi.**
+
+- `PGN-2026-0021` → **livrée**. Elle a été validée **avant** la sauvegarde :
+  son statut et sa photo de preuve étaient donc dans le dump et dans l'archive
+  Borg. La restauration la retrouve intacte.
+- `PGN-2026-0027` → **en préparation** (son état d'origine). Elle a été validée
+  **après** la sauvegarde : cette modification n'a jamais été sauvegardée. La
+  restauration ramène la dernière image connue, sans cette validation : la
+  donnée est **définitivement perdue**.
+
+**Lien entre fréquence des sauvegardes et RPO.** Le RPO est la quantité maximale
+de données qu'on accepte de perdre, mesurée en temps. L'exercice le montre
+concrètement : tout ce qui a été fait **entre la dernière sauvegarde et la perte**
+(la validation de `PGN-2026-0027`) est irrécupérable. Plus les sauvegardes sont
+**fréquentes**, plus cette fenêtre de perte est courte, donc plus le RPO est
+**petit**. Un RPO d'une heure impose des sauvegardes au moins toutes les heures ;
+un RPO proche de zéro impose une réplication quasi continue.
+
+**Règle 3-2-1 et placement des copies chez Pignada.** La règle 3-2-1
+(support applications, p. 30-33) recommande : **3 copies** des données, sur
+**2 supports** de types différents, dont **1 copie hors site / hors ligne**. Ici,
+le dépôt Borg est sur le **même poste** que les données : une panne disque, un
+vol ou un rançongiciel détruirait les deux d'un coup — c'est exactement ce que la
+règle interdit. Chez Pignada, il faudrait garder une copie sur le poste/serveur
+pour la restauration rapide, une deuxième sur un support distinct (NAS, stockage
+objet d'un autre fournisseur), et une troisième **hors site et hors ligne**
+(stockage immuable ou support déconnecté), isolée pour résister aux rançongiciels.
+
+**Pourquoi la sauvegarde est chiffrée, et perte de la phrase de passe.** Une
+sauvegarde contient toutes les données sensibles (clients, preuves de livraison) :
+si elle n'était pas chiffrée, quiconque met la main dessus (support volé, copie
+hors site mal protégée) lirait tout. Le chiffrement (`borg init
+--encryption=repokey`) garantit la **confidentialité** même hors de
+l'infrastructure. En contrepartie, la phrase de passe devient indispensable :
+si elle est **perdue**, le dépôt est **définitivement illisible** — il n'existe
+aucun moyen de récupérer les données. La phrase de passe doit donc être conservée
+dans un gestionnaire de secrets sûr, séparément des sauvegardes.
+
+---
+
 ## Points à renforcer
 
 <!-- Noter ici, au fil du TP, les notions restées floues, avec l'exercice et la
