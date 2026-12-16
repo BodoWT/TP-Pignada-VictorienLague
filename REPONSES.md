@@ -151,6 +151,73 @@ en générer une nouvelle et rediffuser la clé publique.
 
 ---
 
+## Exercice 4 : passer l'API de HTTP à HTTPS
+
+> **Adaptation Windows.** `tcpdump` n'existe pas en natif : les captures ont été
+> faites avec `tcpdump` dans un conteneur Alpine partageant le réseau du proxy
+> (`--net container:pignada-proxy-1`). De plus, le `curl` de Git Bash utilise le
+> moteur **Schannel**, qui ignore `--cacert` (il n'utilise que le magasin de
+> certificats de Windows) : la vérification `--cacert` a donc été faite avec
+> `openssl s_client` et avec un `curl` dans un conteneur Linux. Le résultat est
+> identique à celui attendu par le sujet.
+
+### Observation des échanges HTTP
+
+| Requête | Méthode | Code | Signification |
+|---|---|---|---|
+| `/api/sante` | GET | 200 | OK, la ressource répond normalement |
+| `/inexistant` | GET | 404 | Not Found, la ressource n'existe pas |
+| `/api/admin/clients` (sans jeton) | GET | 401 | Unauthorized, authentification requise et absente |
+| `/api/connexion` (mauvais mot de passe) | POST | 401 | Unauthorized, identifiants refusés |
+
+**Capture réseau en HTTP :** le mot de passe `Tournee-Landes-40` a été retrouvé
+**en clair** dans le corps de la requête capturée
+(`{"identifiant":"chauffeur.durand","mot_de_passe":"Tournee-Landes-40"}`). C'est
+la menace M2 : toute personne sur le chemin réseau peut lire ces données.
+
+### Mise en place de HTTPS
+
+Autorité de certification locale (`ca.key` / `ca.crt`), clé et demande du serveur
+(`pignada.key` / `pignada.csr`), certificat serveur signé par l'autorité pour 90
+jours avec les SAN `pignada.local`, `localhost`, `127.0.0.1`. Bloc `server` HTTPS
+ajouté à `proxy/conf.d/pignada.conf` (`listen 443 ssl`). `nginx -t` renvoie
+`test is successful`, puis rechargement.
+
+**Capture réseau en HTTPS :** après rejeu de la connexion sur le port 443, le mot
+de passe est **introuvable** dans la capture : le trafic est chiffré par TLS.
+
+### Réponses
+
+**Version de TLS et suite de chiffrement.** La version négociée est **TLS 1.3**,
+avec la suite **`TLS_AES_256_GCM_SHA384`**. Cette suite désigne les algorithmes
+retenus pour la session : chiffrement symétrique **AES 256 bits en mode GCM**
+(qui assure confidentialité et intégrité) et fonction de hachage **SHA-384** pour
+les empreintes. `Verify return code: 0 (ok)` confirme que le certificat est validé
+par l'autorité.
+
+**Pourquoi curl refuse le certificat de Pignada sans `--cacert`, alors que le
+navigateur accepte celui de cyber.gouv.fr sans rien demander.** Le certificat de
+Pignada est signé par une autorité **que l'on a créée soi-même** : personne ne la
+connaît ni ne lui fait confiance par défaut. Il faut donc indiquer explicitement
+à curl de faire confiance à `ca.crt` (option `--cacert`), sinon il refuse. Le
+certificat de cyber.gouv.fr, lui, est signé par une **autorité publique reconnue**
+(ici HARICA — Greek Universities Network, certificat valable du 13/11/2026 au
+31/05/2027), déjà présente dans la liste des autorités de confiance du navigateur
+et du système. La chaîne de confiance remonte jusqu'à une racine connue, donc
+aucune intervention n'est nécessaire.
+
+**Pourquoi `ca.key` ne devrait jamais rester sur le même serveur que les
+certificats qu'elle signe.** `ca.key` est la clé privée de l'autorité : elle
+permet de **signer de nouveaux certificats** au nom de l'autorité. Si un attaquant
+compromet le serveur et vole cette clé, il peut fabriquer des certificats valides
+pour **n'importe quel nom de domaine**, et se faire passer pour n'importe quel
+service de confiance (attaque de l'intercepteur). La clé de l'autorité doit donc
+être conservée hors ligne, sur un poste isolé ou un module matériel (HSM),
+séparément des serveurs qui exposent les certificats. Dans ce dépôt, toutes les
+clés privées (`*.key`) sont d'ailleurs exclues par `.gitignore`.
+
+---
+
 ## Points à renforcer
 
 <!-- Noter ici, au fil du TP, les notions restées floues, avec l'exercice et la
