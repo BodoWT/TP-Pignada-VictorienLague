@@ -286,6 +286,51 @@ protégées.
 
 ---
 
+## Exercice 7 : appliquer le correctif, vérifier et documenter
+
+### Fiche de correction
+
+**Ce qui a été corrigé.** Image de base de l'API :
+`python:3.11-alpine3.18` (Alpine 3.18.6, non maintenue) →
+`python:3.14-alpine` (Alpine **3.25.1**, Python **3.14.11**).
+Un seul fichier modifié : la ligne `FROM` de `api/Dockerfile`.
+
+**Pourquoi le correctif était nécessaire.** L'ancienne base n'était plus
+maintenue : ses failles système ne recevaient plus de correctifs. Le scan
+initial comptait **38 vulnérabilités système**, dont 3 critiques
+(ex. CVE-2024-45491 sur libexpat, CVSS 9.8) et 8 importantes
+(ex. CVE-2024-6119 sur OpenSSL, CVSS 7.5).
+
+**Vérification — avant / après :**
+
+| Source | Avant (3.18.6) | Après (3.25.1) |
+|---|---|---|
+| Système (Alpine) | 38 (3C / 8H / 15M / 12L) | **0** |
+| Python | 11 (0C / 3H / 6M / 2L) | **3** (0C / 1H / 1M / 1L) |
+
+L'avertissement « This OS version is no longer supported » a disparu. Tests
+fonctionnels refaits après reconstruction, tous OK : `/api/sante` (200), suivi de
+`PGN-2026-0001` (200), et les corrections de l'exercice 2 toujours actives —
+injection renvoie 404, route admin avec jeton chauffeur renvoie 403, stockage
+objet renvoie `AccessDenied`.
+
+**Vulnérabilités restantes.** 3 vulnérabilités, toutes dans **`setuptools`
+70.3.0** (CVE-2025-47273 HIGH, CVE-2026-59890 MEDIUM, une LOW). `setuptools` est
+un outil d'**installation** de paquets, pas utilisé à l'exécution de l'API : le
+risque réel est faible. Décision : les corriger en épinglant une version récente
+de `setuptools` dans l'image (ou en la mettant à jour au build), sans urgence.
+
+**Amélioration continue — deux mesures pour que l'image ne vieillisse plus sans
+qu'on le remarque :**
+
+1. **Scan automatique dans la chaîne CI/CD** (ex. Trivy à chaque construction
+   d'image), qui échoue le build si des vulnérabilités critiques apparaissent.
+2. **Reconstruction périodique planifiée** (« patch window ») avec une base
+   suivie, et surveillance des bulletins/CVE des composants utilisés, pour
+   appliquer les correctifs avant qu'ils ne s'accumulent.
+
+---
+
 ## Points à renforcer
 
 <!-- Noter ici, au fil du TP, les notions restées floues, avec l'exercice et la
